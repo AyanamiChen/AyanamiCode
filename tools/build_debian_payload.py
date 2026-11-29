@@ -69,8 +69,12 @@ def download(url, path):
     return path
 
 
-def extract_tar(path, dest, strip_prefix="", symlinks=None, execs=None):
-    """解压 tar(.gz/.xz)；软链只记录不创建（Windows 上没权限）。"""
+def extract_tar(path, dest, strip_prefix="", symlinks=None, execs=None, meta_prefix=""):
+    """解压 tar(.gz/.xz)；软链只记录不创建（Windows 上没权限）。
+
+    meta_prefix 是相对 rootfs 的前缀：解到 rootfs 以外的位置（比如 opt/node）时必须给，
+    否则 META 里的路径是按 dest 相对的，Java 端按 rootfs 根去 chmod 会全部落空。
+    """
     mode = "r:xz" if path.endswith(".xz") else "r:gz"
     count = 0
     with tarfile.open(path, mode) as tf:
@@ -88,13 +92,14 @@ def extract_tar(path, dest, strip_prefix="", symlinks=None, execs=None):
             if m.isdir():
                 os.makedirs(out, exist_ok=True)
                 continue
+            key = (meta_prefix + "/" + rel) if meta_prefix else rel
             if m.issym():
                 if symlinks is not None:
-                    symlinks.append((rel, m.linkname))
+                    symlinks.append((key, m.linkname))
                 continue
             if m.islnk():
                 if symlinks is not None:
-                    symlinks.append((rel, m.linkname))
+                    symlinks.append((key, m.linkname))
                 continue
             if not m.isfile():
                 continue
@@ -105,7 +110,7 @@ def extract_tar(path, dest, strip_prefix="", symlinks=None, execs=None):
             with open(out, "wb") as f:
                 shutil.copyfileobj(src, f, 1 << 20)
             if execs is not None and (m.mode & 0o111):
-                execs.add(rel)
+                execs.add(key)
             count += 1
     return count
 
@@ -170,7 +175,8 @@ def main():
     node = download(NODE_URL, os.path.join(CACHE, f"node-{NODE_VER}-linux-arm64.tar.xz"))
     node_dir = os.path.join(rootfs, "opt", "node")
     os.makedirs(node_dir, exist_ok=True)
-    n = extract_tar(node, node_dir, strip_prefix=f"node-{NODE_VER}-linux-arm64/", symlinks=symlinks, execs=execs)
+    n = extract_tar(node, node_dir, strip_prefix=f"node-{NODE_VER}-linux-arm64/", symlinks=symlinks,
+                    execs=execs, meta_prefix="opt/node")
     log(f"      {n} files")
 
     log("[3/4] apt 源 / resolv.conf ...")

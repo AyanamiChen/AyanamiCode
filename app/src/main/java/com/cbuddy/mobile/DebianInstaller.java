@@ -31,7 +31,7 @@ import java.util.zip.ZipInputStream;
 public final class DebianInstaller {
 
     /** 每次改动解压/还原逻辑都要 +1：老版本装过的运行时会自动重装。 */
-    public static final String VERSION = "2";
+    public static final String VERSION = "3";
     private static final String ASSET = "rootfs.zip";
 
     /**
@@ -165,6 +165,31 @@ public final class DebianInstaller {
      * 软链建不出来时的兜底 bind（proot 的 {@code -b 源:目标}，两端都是 guest 路径）。
      * 例如 {@code /lib} 建不成软链，就在 rootfs 里建同名空目录并 bind {@code /usr/lib:/lib}。
      */
+    /**
+     * 兜底：这几个文件无论 META/exec.list 记没记，都强制补上 0755。
+     *
+     * <p>踩过的坑：node 的 tarball 解到 rootfs/opt/node，但 exec.list 当时按 opt/node 相对路径
+     * 记成了 {@code bin/node}，安装端按 rootfs 根 chmod 就全部落空，最后 proot 起 node 时
+     * 直接「无执行位」。修了打包脚本之后仍然保留这道保险。
+     */
+    private static void forceExec(File base) {
+        File root = new File(base, "rootfs");
+        for (String rel : new String[]{"usr/bin/env", "usr/bin/bash", "opt/node/bin/node"}) {
+            File f = new File(root, rel);
+            if (f.isFile()) {
+                chmod(f);
+            }
+        }
+    }
+
+    /** 启动前的自愈：补执行位 + 复查软链，返回修复后是否健康。 */
+    public static boolean repair(Context c) {
+        File base = base(c);
+        forceExec(base);
+        verifyAndRepair(base);
+        return check(c, null);
+    }
+
     public static List<String> binds(Context c) {
         return readLines(new File(base(c), "META/binds.txt"));
     }
@@ -212,6 +237,7 @@ public final class DebianInstaller {
         restoreSymlinks(base);
         verifyAndRepair(base);
         restoreExec(base);
+        forceExec(base);
         copyProot(c);
 
         // 自检：proot 起来之前就发现缺件，报清楚缺哪一个，而不是抛一句 proot 的 ENOENT

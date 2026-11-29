@@ -120,6 +120,10 @@ proot --link2symlink -0 -r files/debian/rootfs -w /workspace
    `/opt/node/bin/node`、`/usr/bin/bash` 是否存在且可执行。软链建不出来时（个别机型/文件系统），
    文件退化成实体副本、目录退化成 `-b /usr/lib:/lib` 这样的 guest 内 bind，
    缺件直接在启动页列出来，而不是让 proot 抛一句含糊的 `ENOENT`。
+7. **`exec.list` 的路径基准** — `META/exec.list` / `symlinks.tsv` 里的路径一律相对 **rootfs 根**。
+   node 的 tarball 解到 `rootfs/opt/node`，早期脚本按 `opt/node` 相对路径记成了 `bin/node`，
+   安装端按 rootfs 根 chmod 就全部落空，`/opt/node/bin/node` 一直是 0644，proot 起 node 时
+   报「无执行位」。现在打包脚本带 `meta_prefix`，安装端还额外强制补一遍关键可执行位。
 
 ### 自己构建
 
@@ -179,7 +183,7 @@ tools/build_debian_payload.py  Debian rootfs + proot 生成
 - 仅 **arm64-v8a**。
 - **Debian 通道**早期版本在真机上会卡在「启动 CodeBuddy 服务」，proot 报
   `execve("/usr/bin/env"): No such file or directory`——那是 rootfs 里的软链/解释器没还原好。
-  现在解压逻辑带自检与兜底修复，`DebianInstaller.VERSION` 也升到了 2，升级 APK 后首次启动会
+  现在解压逻辑带自检与兜底修复，`DebianInstaller.VERSION` 升到了 3，升级 APK 后首次启动会
   自动重装 Debian 运行时；仍然失败的话，启动页会直接列出缺哪个文件。
 
 ### 排查
@@ -189,7 +193,8 @@ tools/build_debian_payload.py  Debian rootfs + proot 生成
 | 现象 | 原因 |
 |---|---|
 | `服务进程已退出（code 127/126）` | 可执行位或软链没还原 |
-| `proot error: execve("/usr/bin/env"): No such file or directory` | rootfs 软链没还原 / 装的是老运行时，回首页重装（VERSION 已升到 2） |
+| `proot error: execve("/usr/bin/env"): No such file or directory` | rootfs 软链没还原 / 装的是老运行时，回首页重装（VERSION 已升到 3） |
+| 自检报 `opt/node/bin/node 无执行位` | `exec.list` 路径前缀错了，重装运行时（VERSION 3 已修） |
 | `CANNOT LINK EXECUTABLE ... com.termux` | payload 没打前缀补丁，重跑 `build_payload.py` |
 | `启动超时（180 秒）` | node 起不来，多半 `usr/lib` 缺 `libicu`/`libc++` |
 | `proot error: can't chdir to '/proc'` | rootfs 空目录丢了，检查 `ensureDirs()` |
@@ -350,9 +355,11 @@ Signing can be overridden with a root-level `keystore.properties`
 - **arm64-v8a only.**
 - **Debian channel**: early builds failed on real devices at "start CodeBuddy service" with
   `execve("/usr/bin/env"): No such file or directory` — symlinks / the ELF interpreter inside the
-  rootfs weren't restored. Unpacking now self-checks and repairs, and `DebianInstaller.VERSION`
-  is bumped to 2, so the Debian runtime is re-extracted on the next launch after upgrading. If it
-  still fails, the start screen lists the missing file by name.
+  rootfs weren't restored. A second bug: `META/exec.list` entries from the node tarball were
+  recorded relative to `opt/node` instead of the rootfs, so `/opt/node/bin/node` never got its
+  exec bit. Unpacking now self-checks, force-chmods the critical binaries and repairs symlinks,
+  and `DebianInstaller.VERSION` is bumped to 3, so the Debian runtime is re-extracted on the next
+  launch after upgrading. If it still fails, the start screen lists the missing file by name.
 
 ### License
 

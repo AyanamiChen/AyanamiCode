@@ -156,6 +156,9 @@ public final class Runtime {
                 return;
             }
             if (m == Mode.DEBIAN && !DebianInstaller.isHealthy(app)) {
+                DebianInstaller.repair(app); // 先自愈一次（补执行位 / 重建软链）
+            }
+            if (m == Mode.DEBIAN && !DebianInstaller.isHealthy(app)) {
                 // 缺件时 proot 只会报一句含糊的 ENOENT，这里先自检，直接说清楚缺什么
                 setState(State.FAILED, "Debian 运行时自检未通过，请回首页重装运行时\n"
                         + DebianInstaller.verify(app));
@@ -202,7 +205,7 @@ public final class Runtime {
             cmd.add("/usr/bin/env");
             cmd.add("-i");
             cmd.add("HOME=/root");
-            cmd.add("PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
+            cmd.add("PATH=/opt/node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
             cmd.add("TERM=xterm-256color");
             cmd.add("LANG=C.UTF-8");
             cmd.add("LC_ALL=C.UTF-8");
