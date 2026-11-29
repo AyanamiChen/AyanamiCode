@@ -1,0 +1,37 @@
+# ---- 构建产物 ----
+build/
+app/build/
+.gradle/
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# ---- 本地环境 ----
+local.properties
+.DS_Store
+Thumbs.db
+
+# ---- 运行时 payload ----
+# 体积大（149MB + 85MB），不入库；用 tools/build_payload.py 与
+# tools/build_debian_payload.py 重新生成。
+app/src/main/assets/payload.zip
+app/src/main/assets/rootfs.zip
+app/src/main/assets/proot/
+
+# 打包中间目录（下载的 bootstrap / deb / rootfs 原件）
+_payload/
+_pkg/
+_build/
+_testhome/
+_ref/
+
+# ---- 发布产物 ----
+dist/*.apk
+
+# ---- 签名材料 ----
+# 自行生成：keytool -genkeypair -keystore cbuddy-release.jks ...
+*.jks
+*.keystore
+keystore.properties

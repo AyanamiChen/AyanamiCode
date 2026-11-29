@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AyanamiCode</string>
+    <string name="wordmark">AYANAMICODE</string>
+    <string name="wordmark_sub">MOBILE · 本机运行</string>
+    <string name="watermark">AyanamiChen</string>
+    <string name="version">v1.1.0</string>
+
+    <!-- 首页 -->
+    <string name="home_not_running">未运行</string>
+    <string name="home_running">运行中</string>
+    <string name="home_starting">启动中…</string>
+    <string name="home_sub_idle">启动后在本机运行 CodeBuddy 服务，界面使用官方 Web UI，工具链已内置。</string>
+    <string name="home_sub_running">服务已就绪，点上方按钮进入对话。</string>
+    <string name="home_start">启动 CodeBuddy</string>
+    <string name="home_open">打开对话</string>
+    <string name="home_stop">停止服务</string>
+    <string name="section_workspace">工作目录</string>
+    <string name="section_runtime">运行时</string>
+    <string name="section_system">系统</string>
+    <string name="rt_bionic">内置 bionic</string>
+    <string name="rt_debian">Debian (proot)</string>
+    <string name="rt_hint_bionic">轻量直跑，2–5 秒启动。需要 glibc 的原生插件装不上（终端面板也会降级）。</string>
+    <string name="rt_hint_debian">在 proot 里跑 Ubuntu，能用 apt 和 glibc 程序，插件兼容性最好。首次切换要展开约 280MB，启动慢几秒。</string>
+    <string name="boot_expanding_debian">正在展开 Debian 运行时</string>
+    <string name="section_recent">最近的工作目录</string>
+    <string name="ws_hint">Agent 会在这个目录里读写文件</string>
+    <string name="ws_change">更改</string>
+    <string name="recent_empty">还没有记录。启动一次后这里会显示最近用过的目录。</string>
+    <string name="back_home">返回首页</string>
+
+    <!-- 启动页 -->
+    <string name="boot_checking">检查运行环境…</string>
+    <string name="boot_expanding">首次启动：正在展开运行环境</string>
+    <string name="boot_expanding_pct">首次启动：正在展开运行环境 %1$d%%</string>
+    <string name="boot_starting">正在启动 CodeBuddy 服务…</string>
+    <string name="boot_loading_ui">正在载入界面…</string>
+    <string name="boot_ready">已就绪</string>
+    <string name="boot_failed">启动失败</string>
+
+    <string name="step_env">检查运行环境</string>
+    <string name="step_payload">展开运行环境（首次约 1 分钟）</string>
+    <string name="step_server">启动 CodeBuddy 服务</string>
+    <string name="step_ui">载入 CodeBuddy 界面</string>
+
+    <string name="retry">重试</string>
+</resources>

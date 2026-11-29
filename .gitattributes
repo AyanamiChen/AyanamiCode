@@ -1,0 +1,7 @@
+# 统一换行，避免 Windows 检出后 gradlew / 脚本带 CRLF
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.jar binary
+*.jks binary
