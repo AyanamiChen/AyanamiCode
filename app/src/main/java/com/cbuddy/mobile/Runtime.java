@@ -96,13 +96,32 @@ public final class Runtime {
             StringBuilder sb = new StringBuilder();
             int skip = Math.max(0, log.size() - lines);
             int i = 0;
+            String prev = null;
             for (String line : log) {
-                if (i++ >= skip) {
-                    sb.append(line).append('\n');
+                if (i++ < skip) {
+                    continue;
                 }
+                // proot 会把同一段提示打两遍，去重后 12 行里才有真正有用的信息
+                if (line.equals(prev)) {
+                    continue;
+                }
+                prev = line;
+                sb.append(line).append('\n');
             }
             return sb.toString();
         }
+    }
+
+    /**
+     * 失败详情 = 日志尾 + Debian 通道的自检报告。
+     * proot 的 {@code execve(...): No such file or directory} 单看日志看不出缺哪个文件。
+     */
+    private String failDetail(Context c, String head) {
+        StringBuilder sb = new StringBuilder(head).append('\n').append(logTail(14));
+        if (mode == Mode.DEBIAN) {
+            sb.append("— 运行时自检 —\n").append(DebianInstaller.verify(c));
+        }
+        return sb.toString();
     }
 
     /** 幂等启动；调用方可以反复调用（Activity 每次 onStart、服务每次 onStartCommand）。 */
@@ -134,6 +153,12 @@ public final class Runtime {
             }
             if (m == Mode.DEBIAN && !DebianInstaller.isInstalled(app)) {
                 setState(State.FAILED, "Debian 运行时尚未展开，请回到首页重新启动");
+                return;
+            }
+            if (m == Mode.DEBIAN && !DebianInstaller.isHealthy(app)) {
+                // 缺件时 proot 只会报一句含糊的 ENOENT，这里先自检，直接说清楚缺什么
+                setState(State.FAILED, "Debian 运行时自检未通过，请回首页重装运行时\n"
+                        + DebianInstaller.verify(app));
                 return;
             }
             setState(State.STARTING, "正在启动 CodeBuddy 服务…");
@@ -169,6 +194,11 @@ public final class Runtime {
             cmd.add(android.os.Environment.getExternalStorageDirectory().getAbsolutePath() + ":/sdcard");
             cmd.add("-b");
             cmd.add(Env.cli(c).getParentFile().getParentFile().getAbsolutePath() + ":/opt/codebuddy");
+            // 目录软链没能还原时的兜底：/usr/lib:/lib 这类 guest 内部 bind
+            for (String bind : DebianInstaller.binds(c)) {
+                cmd.add("-b");
+                cmd.add(bind);
+            }
             cmd.add("/usr/bin/env");
             cmd.add("-i");
             cmd.add("HOME=/root");
@@ -242,7 +272,7 @@ public final class Runtime {
                     synchronized (this) {
                         process = null;
                     }
-                    setState(State.FAILED, "服务进程已退出（code " + code + "）\n" + logTail(12));
+                    setState(State.FAILED, failDetail(c, "服务进程已退出（code " + code + "）"));
                     return;
                 }
                 if (portOpen(port)) {
@@ -251,9 +281,9 @@ public final class Runtime {
                 }
                 Thread.sleep(250L);
             }
-            setState(State.FAILED, "启动超时（180 秒）\n" + logTail(12));
+            setState(State.FAILED, failDetail(c, "启动超时（180 秒）"));
         } catch (Exception e) {
-            setState(State.FAILED, "启动失败：" + e.getMessage() + "\n" + logTail(12));
+            setState(State.FAILED, failDetail(c, "启动失败：" + e.getMessage()));
             if (p != null) {
                 p.destroy();
             }

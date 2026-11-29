@@ -1,9 +1,23 @@
-# AyanamiCode · CodeBuddy For Android
+<div align="center">
 
-把 **CodeBuddy Code CLI** 连同一整套真实可用的 Linux 用户态打包进 Android APK，
-在本机跑 `codebuddy --serve`，界面直接复用官方 Web UI（不重写 UI）。
+<img src="docs/icon.png" width="140" alt="AyanamiCode" />
 
-**中文** | [English](#english)
+<h1>AyanamiCode</h1>
+
+<p>
+<b>CodeBuddy For Android</b><br/>
+把 <b>CodeBuddy Code CLI</b> 连同一整套真实可用的 Linux 用户态打包进 Android APK，<br/>
+在本机跑 <code>codebuddy --serve</code>，界面直接复用官方 Web UI（不重写 UI）。
+</p>
+
+<!-- 语言标签：点一下跳到对应语言 -->
+<p>
+<a href="#中文"><kbd><b>　中文　</b></kbd></a>
+&nbsp;
+<a href="#english"><kbd>　English　</kbd></a>
+</p>
+
+</div>
 
 [![Release](https://img.shields.io/github/v/release/AyanamiChen/AyanamiCode?label=download&color=blue)](https://github.com/AyanamiChen/AyanamiCode/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Android%2024%2B%20arm64-3ddc84)](https://github.com/AyanamiChen/AyanamiCode/releases/latest)
@@ -102,6 +116,10 @@ proot --link2symlink -0 -r files/debian/rootfs -w /workspace
 4. **`noCompress += "zip"`** — payload 以 stored 方式进 APK，可用 `AssetFileDescriptor.getLength()`
    读总长度做真实字节进度。
 5. **前台服务保活** — node 由 `RuntimeService` 持有，`START_STICKY`，`ensureStarted()` 幂等。
+6. **运行时自检** — Debian 通道启动前先核对 `proot`、`/usr/bin/env`、`/lib/ld-linux-aarch64.so.1`、
+   `/opt/node/bin/node`、`/usr/bin/bash` 是否存在且可执行。软链建不出来时（个别机型/文件系统），
+   文件退化成实体副本、目录退化成 `-b /usr/lib:/lib` 这样的 guest 内 bind，
+   缺件直接在启动页列出来，而不是让 proot 抛一句含糊的 `ENOENT`。
 
 ### 自己构建
 
@@ -138,7 +156,7 @@ export JAVA_HOME=/path/to/jdk-17
 app/src/main/java/com/cbuddy/mobile/
   MainActivity.java     首页 / 启动页 / WebView 外壳 / OAuth 跳转 / 开屏动画
   PayloadInstaller.java payload.zip 解压、软链、权限
-  DebianInstaller.java  rootfs.zip 解压、软链、权限、补空目录、铺 proot
+  DebianInstaller.java  rootfs.zip 解压、软链、权限、补空目录、铺 proot、运行时自检
   Runtime.java          node 生命周期（bionic / proot 双通道）、端口探测、日志
   RuntimeService.java   前台服务保活
   Prefs.java            工作目录 + 运行时选择 + 最近记录
@@ -159,15 +177,19 @@ tools/build_debian_payload.py  Debian rootfs + proot 生成
 - **自动更新已关闭**（`DISABLE_AUTOUPDATER=1`）：内置 updater 会下 glibc 二进制，Android 上不可用。
   升级 CLI 需重新打包。
 - 仅 **arm64-v8a**。
-- **Debian 通道未在真机端到端验证**（开发机无 arm64 设备），bionic 通道已实测可用。
+- **Debian 通道**早期版本在真机上会卡在「启动 CodeBuddy 服务」，proot 报
+  `execve("/usr/bin/env"): No such file or directory`——那是 rootfs 里的软链/解释器没还原好。
+  现在解压逻辑带自检与兜底修复，`DebianInstaller.VERSION` 也升到了 2，升级 APK 后首次启动会
+  自动重装 Debian 运行时；仍然失败的话，启动页会直接列出缺哪个文件。
 
 ### 排查
 
-失败时启动页会把原因和最后 12 行日志贴在界面上。
+失败时启动页会把原因和最后十几行日志贴在界面上（Debian 通道还会附一份运行时自检）。
 
 | 现象 | 原因 |
 |---|---|
 | `服务进程已退出（code 127/126）` | 可执行位或软链没还原 |
+| `proot error: execve("/usr/bin/env"): No such file or directory` | rootfs 软链没还原 / 装的是老运行时，回首页重装（VERSION 已升到 2） |
 | `CANNOT LINK EXECUTABLE ... com.termux` | payload 没打前缀补丁，重跑 `build_payload.py` |
 | `启动超时（180 秒）` | node 起不来，多半 `usr/lib` 缺 `libicu`/`libc++` |
 | `proot error: can't chdir to '/proc'` | rootfs 空目录丢了，检查 `ensureDirs()` |
@@ -184,9 +206,21 @@ Ubuntu base（各类开源许可），以及 **CodeBuddy Code CLI 本体（腾�
 后者不随本仓库提供，构建时从官方 npm 源下载，使用者需自行遵守其服务条款。
 本仓库与腾讯无隶属关系，非官方项目。
 
+<p align="right">
+<a href="#english"><kbd>　English ↓　</kbd></a>
+&nbsp;
+<a href="#中文">回到顶部 ↑</a>
+</p>
+
 ---
 
 ## English
+
+<p align="left">
+<a href="#中文"><kbd>　中文 ↑　</kbd></a>
+&nbsp;
+<a href="#english"><kbd><b>　English　</b></kbd></a>
+</p>
 
 ### What is this
 
@@ -279,6 +313,11 @@ against Termux mirrors.
    `AssetFileDescriptor.getLength()` gives a real total for progress.
 5. **Foreground service** — node is owned by `RuntimeService` (`START_STICKY`), and
    `ensureStarted()` is idempotent.
+6. **Runtime self-check** — before the Debian channel starts, the app verifies `proot`,
+   `/usr/bin/env`, `/lib/ld-linux-aarch64.so.1`, `/opt/node/bin/node` and `/usr/bin/bash` exist
+   and are executable. If a symlink can't be created on a given device/filesystem, files fall
+   back to real copies and directories to guest-internal binds such as `-b /usr/lib:/lib`, and
+   the start screen lists exactly what's missing instead of a vague proot `ENOENT`.
 
 ### Build it yourself
 
@@ -309,8 +348,11 @@ Signing can be overridden with a root-level `keystore.properties`
 - **Auto-update disabled** (`DISABLE_AUTOUPDATER=1`): the built-in updater downloads glibc
   binaries that can't run on Android. Upgrade = rebuild the APK.
 - **arm64-v8a only.**
-- **The Debian channel hasn't been verified end-to-end on a real device** (no arm64 hardware on
-  the dev machine); the bionic channel is tested.
+- **Debian channel**: early builds failed on real devices at "start CodeBuddy service" with
+  `execve("/usr/bin/env"): No such file or directory` — symlinks / the ELF interpreter inside the
+  rootfs weren't restored. Unpacking now self-checks and repairs, and `DebianInstaller.VERSION`
+  is bumped to 2, so the Debian runtime is re-extracted on the next launch after upgrading. If it
+  still fails, the start screen lists the missing file by name.
 
 ### License
 
@@ -320,3 +362,9 @@ Ubuntu base (various OSS licenses), and the **CodeBuddy Code CLI itself (Tencent
 closed source)**, which is *not* included here and is fetched from the official npm registry at
 build time — you must comply with its terms. This is an unofficial project, not affiliated with
 Tencent.
+
+<p align="right">
+<a href="#中文"><kbd>　中文 ↑　</kbd></a>
+&nbsp;
+<a href="#english">Back to top ↑</a>
+</p>
