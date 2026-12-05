@@ -205,7 +205,9 @@ def main():
     os.makedirs(proot_out, exist_ok=True)
     # (deb 内路径, 落地文件名)：soname 直接按需要的名字落地，省掉软链
     keep = {
-        "proot": [("bin/proot", "proot")],
+        # Termux 版 proot 靠 loader 才能 exec 动态链接的 guest 程序，缺了就是
+        # proot error: execve("/usr/bin/env"): No such file or directory
+        "proot": [("bin/proot", "proot"), ("libexec/proot/loader", "loader")],
         "libtalloc": [("lib/libtalloc.so.2.5.0", "libtalloc.so.2")],
         "libandroid-shmem": [("lib/libandroid-shmem.so", "libandroid-shmem.so")],
     }

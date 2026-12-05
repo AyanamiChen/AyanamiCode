@@ -31,7 +31,7 @@ import java.util.zip.ZipInputStream;
 public final class DebianInstaller {
 
     /** 每次改动解压/还原逻辑都要 +1：老版本装过的运行时会自动重装。 */
-    public static final String VERSION = "3";
+    public static final String VERSION = "4";
     private static final String ASSET = "rootfs.zip";
 
     /**
@@ -46,6 +46,8 @@ public final class DebianInstaller {
     };
 
     private static final String[] PROOT_BIN = {"proot"};
+    /** Termux 版 proot 要靠 loader 才能 exec 动态链接的 guest 程序（默认路径写死在 Termux 前缀）。 */
+    private static final String PROOT_LOADER = "loader";
     private static final String[] PROOT_LIBS = {"libtalloc.so.2", "libandroid-shmem.so"};
 
     private DebianInstaller() {
@@ -65,6 +67,15 @@ public final class DebianInstaller {
 
     public static File libDir(Context c) {
         return new File(base(c), "lib");
+    }
+
+    /**
+     * proot 的 loader：Termux 版 proot 把路径写死成
+     * {@code /data/data/com.termux/files/usr/libexec/proot/loader}，我们装在 bionic 前缀下，
+     * 启动时用环境变量 {@code PROOT_LOADER} 指过去。
+     */
+    public static File loader(Context c) {
+        return new File(Env.prefix(c), "libexec/proot/" + PROOT_LOADER);
     }
 
     private static File marker(Context c) {
@@ -98,6 +109,8 @@ public final class DebianInstaller {
             sb.append("rootfs: ").append(root.getAbsolutePath()).append('\n');
         }
         ok &= line(sb, "proot", proot(c).isFile());
+        File loader = loader(c);
+        ok &= line(sb, "loader", loader.isFile() && loader.canExecute());
         for (String rel : CRITICAL) {
             File f = resolve(root, rel, binds);
             boolean good = f.isFile() && f.canExecute();
@@ -274,6 +287,14 @@ public final class DebianInstaller {
             copyAsset(c, "proot/" + name, new File(lib, name));
             chmod(new File(lib, name));
         }
+        File loader = loader(c);
+        File loaderDir = loader.getParentFile();
+        if (loaderDir != null && !loaderDir.isDirectory()) {
+            //noinspection ResultOfMethodCallIgnored
+            loaderDir.mkdirs();
+        }
+        copyAsset(c, "proot/" + PROOT_LOADER, loader);
+        chmod(loader);
     }
 
     private static void copyAsset(Context c, String asset, File dest) throws IOException {

@@ -252,6 +252,8 @@ public final class Runtime {
                 env.put("PROOT_TMP_DIR", Env.prefix(c).getAbsolutePath() + "/tmp");
                 // 部分 Android 内核禁 seccomp 加速，关掉它退回纯 ptrace，否则一启动就 abort
                 env.put("PROOT_NO_SECCOMP", "1");
+                // Termux 版 proot 默认去 /data/data/com.termux/... 找 loader，必须指到我们自己的
+                env.put("PROOT_LOADER", DebianInstaller.loader(c).getAbsolutePath());
                 pb.environment().putAll(env);
             } else {
                 pb.environment().putAll(Env.build(c));
